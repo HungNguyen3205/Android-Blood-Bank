@@ -1,0 +1,94 @@
+version: '3.8'
+
+services:
+  db-master:
+    image: mysql:8.0
+    container_name: db-master
+    command: --server-id=1 --log-bin=mysql-bin --binlog-format=ROW
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: db_rabit
+    volumes:
+      - db-master-data:/var/lib/mysql
+      - ./mysql_init/master_init.sql:/docker-entrypoint-initdb.d/master_init.sql
+    ports:
+      - "3306:3306"
+    networks:
+      - blood-network
+
+  db-replica:
+    image: mysql:8.0
+    container_name: db-replica
+    command: --server-id=2 --log-bin=mysql-bin --read-only=1
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+    volumes:
+      - db-replica-data:/var/lib/mysql
+      - ./mysql_init/replica_init.sql:/docker-entrypoint-initdb.d/replica_init.sql
+    ports:
+      - "3307:3306"
+    depends_on:
+      - db-master
+    networks:
+      - blood-network
+
+  web-app-1:
+    build:
+      context: ./BE
+      dockerfile: Dockerfile
+    container_name: web-app-1
+    environment:
+      PORT: 3000
+      DB_DIALECT: mysql
+      DB_HOST_MASTER: db-master
+      DB_HOST_REPLICA: db-replica
+      DB_NAME: db_rabit
+      DB_USER: root
+      DB_PASS: rootpassword
+      JWT_SECRET: blood_bank_super_secret_key
+    depends_on:
+      - db-master
+      - db-replica
+    networks:
+      - blood-network
+
+  web-app-2:
+    build:
+      context: ./BE
+      dockerfile: Dockerfile
+    container_name: web-app-2
+    environment:
+      PORT: 3000
+      DB_DIALECT: mysql
+      DB_HOST_MASTER: db-master
+      DB_HOST_REPLICA: db-replica
+      DB_NAME: db_rabit
+      DB_USER: root
+      DB_PASS: rootpassword
+      JWT_SECRET: blood_bank_super_secret_key
+    depends_on:
+      - db-master
+      - db-replica
+    networks:
+      - blood-network
+
+  balancer:
+    build:
+      context: .
+      dockerfile: Dockerfile.balancer
+    container_name: balancer
+    ports:
+      - "8080:80"
+    depends_on:
+      - web-app-1
+      - web-app-2
+    networks:
+      - blood-network
+
+volumes:
+  db-master-data:
+  db-replica-data:
+
+networks:
+  blood-network:
+    driver: bridge

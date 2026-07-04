@@ -1,0 +1,20 @@
+# Node dependency directories
+node_modules/
+**/node_modules/
+
+# Local databases
+BE/database.sqlite
+*.sqlite
+
+# Environment files
+.env
+BE/.env
+FE/.env
+
+# Build outputs
+dist/
+**/dist/
+
+# Operating system files
+.DS_Store
+Thumbs.db
